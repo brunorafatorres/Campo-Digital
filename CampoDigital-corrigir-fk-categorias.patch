@@ -1,0 +1,13 @@
+diff --git a/campodigital-backend/migrations/001_core.sql b/campodigital-backend/migrations/001_core.sql
+index 58f0917..71cfa32 100644
+--- a/campodigital-backend/migrations/001_core.sql
++++ b/campodigital-backend/migrations/001_core.sql
+@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS categorias_financieras (
+   CONSTRAINT fk_categorias_usuario
+     FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+     ON UPDATE RESTRICT
+-    ON DELETE CASCADE
++    ON DELETE RESTRICT
+ ) ENGINE = InnoDB;
+ 
+ CREATE TABLE IF NOT EXISTS movimientos_financieros (

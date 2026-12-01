@@ -161,7 +161,7 @@ try {
     await connection.execute(
       `INSERT INTO insights_financieros
         (usuario_id, periodo_inicio, periodo_fin, tipo, titulo, mensaje, datos_referencia, es_sugerencia)
-       VALUES (?, ?, ?, 'RESUMO', ?, ?, ?, TRUE)`,
+       VALUES (?, ?, ?, 'RESUMEN', ?, ?, ?, TRUE)`,
       [
         userId,
         tenDaysAgo,

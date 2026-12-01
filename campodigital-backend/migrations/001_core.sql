@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS categorias_financieras (
   CONSTRAINT fk_categorias_usuario
     FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
     ON UPDATE RESTRICT
-    ON DELETE CASCADE
+    ON DELETE RESTRICT
 ) ENGINE = InnoDB;
 
 CREATE TABLE IF NOT EXISTS movimientos_financieros (
