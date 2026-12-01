@@ -150,6 +150,7 @@ export function createInsights({ api, toast, onUnauthorized }) {
       if (session !== epoch) return;
       render(result.insight);
       await loadHistory();
+      window.dispatchEvent(new CustomEvent('campodigital:notifications-refresh'));
       toast('Análise financeira gerada.');
     } catch (requestError) {
       if (session !== epoch) return;

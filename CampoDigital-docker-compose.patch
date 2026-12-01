@@ -1,0 +1,259 @@
+From 30654cc762a3f195720d08b97d02f83e4bfd4457 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Mon, 30 Nov 2026 18:52:38 -0300
+Subject: [PATCH] Add Docker Compose setup for CampoDigital
+
+---
+ .env.example                              |  4 ++
+ .gitignore                                |  6 +++
+ README.md                                 | 20 ++++++++
+ campodigital-ai/.dockerignore             |  5 ++
+ campodigital-ai/Dockerfile                | 19 ++++++++
+ campodigital-backend/.dockerignore        |  8 ++++
+ campodigital-backend/Dockerfile           | 15 ++++++
+ campodigital-backend/scripts/seed-demo.js | 16 ++++++-
+ compose.yaml                              | 58 +++++++++++++++++++++++
+ 9 files changed, 150 insertions(+), 1 deletion(-)
+ create mode 100644 .env.example
+ create mode 100644 .gitignore
+ create mode 100644 campodigital-ai/.dockerignore
+ create mode 100644 campodigital-ai/Dockerfile
+ create mode 100644 campodigital-backend/.dockerignore
+ create mode 100644 campodigital-backend/Dockerfile
+ create mode 100644 compose.yaml
+
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..1647ac6
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,4 @@
++# Copie para .env e defina valores próprios. Não envie .env ao Git.
++DB_PASSWORD=
++MYSQL_ROOT_PASSWORD=
++AUTH_TOKEN_SECRET=
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..6d2653f
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,6 @@
++.env
++**/.env
++**/node_modules/
++**/.venv*/
++**/__pycache__/
++campodigital-ai/model/
+diff --git a/README.md b/README.md
+index 478fb53..c7f7443 100644
+--- a/README.md
++++ b/README.md
+@@ -18,6 +18,26 @@ Sistema web de gestão financeira para produtores rurais, desenvolvido como TCC.
+ 
+ ## Como executar
+ 
++### Com Docker Compose
++
++Instale Docker Desktop com Docker Compose. Na raiz do repositório, copie `.env.example` para `.env` e substitua **os três valores** por senhas e uma chave próprias. Em PowerShell:
++
++```powershell
++Copy-Item .env.example .env
++notepad .env
++docker compose up --build -d
++```
++
++Abra `http://localhost:3000`. O Compose inicia MySQL, aplica a migração, inicia a API com a interface integrada e inicia o serviço de IA com TensorFlow e Tesseract em português. A primeira compilação da imagem de IA instala o TensorFlow e treina o modelo a partir dos exemplos do repositório; pode demorar alguns minutos. A aplicação sobe depois da migração; para conferir o andamento, use `docker compose ps` e `docker compose logs -f migrate app ai`.
++
++Para preparar uma conta de apresentação, cadastre-se pela interface e execute `docker compose exec -e DEMO_EMAIL=seu-email@exemplo.com app npm run db:seed:demo`, trocando o e-mail pelo da conta. O script adiciona atividade, categorias, movimentações e uma análise com alerta de exemplo. Em **Análises**, selecione o período de 10 dias atrás até hoje (11 dias inclusivos) e clique em **Gerar análise** para calcular um alerta novo: o gasto com fertilizantes cresce de 1000 para 2100 entre os dois períodos. Use uma conta exclusiva: o script também pode alterar a primeira atividade e as preferências de alerta da conta escolhida.
++
++O banco usa o volume `mysql_data`, preservado por `docker compose down`. **Não use `docker compose down -v` se quiser conservar os dados.** O banco criado no Docker é separado do MySQL que já estiver instalado no computador: os dados da instalação local anterior não aparecem automaticamente. Faça backup e importe os dados antes de trocar de instalação. A porta 3306 do contêiner não é publicada, evitando conflito com o MySQL local.
++
++Para desligar, execute `docker compose down`. Ao atualizar o código, execute `docker compose up --build -d` novamente. Se a porta 3000 já estiver ocupada, altere o mapeamento `3000:3000` em `compose.yaml` (por exemplo, `3001:3000`) e abra a nova porta. O frontend Vite separado continua disponível para desenvolvimento local; o Compose usa a interface já integrada à API.
++
++### Sem Docker
++
+ Requisitos básicos: Node.js 22 ou superior e MySQL 8.0.16 ou superior. Para utilizar a sugestão de categorias, também é necessário Python com as dependências descritas no [serviço de IA](campodigital-ai/README.md).
+ 
+ Configure o banco e o arquivo `.env` conforme o [guia do backend](campodigital-backend/README.md). Depois, na pasta `campodigital-backend`, execute:
+diff --git a/campodigital-ai/.dockerignore b/campodigital-ai/.dockerignore
+new file mode 100644
+index 0000000..97c1e84
+--- /dev/null
++++ b/campodigital-ai/.dockerignore
+@@ -0,0 +1,5 @@
++.venv*
++__pycache__
++model
++*.pyc
++test_*.py
+diff --git a/campodigital-ai/Dockerfile b/campodigital-ai/Dockerfile
+new file mode 100644
+index 0000000..284ed10
+--- /dev/null
++++ b/campodigital-ai/Dockerfile
+@@ -0,0 +1,19 @@
++FROM python:3.12-slim
++
++ENV PYTHONUNBUFFERED=1 \
++    TF_CPP_MIN_LOG_LEVEL=2
++WORKDIR /app
++
++RUN apt-get update && apt-get install -y --no-install-recommends \
++    tesseract-ocr tesseract-ocr-por \
++    && rm -rf /var/lib/apt/lists/*
++
++COPY requirements.txt ./
++RUN pip install --no-cache-dir -r requirements.txt
++
++COPY data ./data
++COPY train.py invoice.py server.py ./
++RUN python train.py
++
++EXPOSE 8001
++CMD ["python", "server.py"]
+diff --git a/campodigital-backend/.dockerignore b/campodigital-backend/.dockerignore
+new file mode 100644
+index 0000000..2134de7
+--- /dev/null
++++ b/campodigital-backend/.dockerignore
+@@ -0,0 +1,8 @@
++node_modules
++.env
++.env.*
++!.env.example
++coverage
++test
++test-support
++*.log
+diff --git a/campodigital-backend/Dockerfile b/campodigital-backend/Dockerfile
+new file mode 100644
+index 0000000..13b2b9d
+--- /dev/null
++++ b/campodigital-backend/Dockerfile
+@@ -0,0 +1,15 @@
++FROM node:22-bookworm-slim
++
++ENV NODE_ENV=production
++WORKDIR /app
++
++COPY package.json package-lock.json ./
++RUN npm ci --omit=dev
++
++COPY migrations ./migrations
++COPY public ./public
++COPY src ./src
++COPY scripts ./scripts
++
++EXPOSE 3000
++CMD ["npm", "start"]
+diff --git a/campodigital-backend/scripts/seed-demo.js b/campodigital-backend/scripts/seed-demo.js
+index b78b704..0d54778 100644
+--- a/campodigital-backend/scripts/seed-demo.js
++++ b/campodigital-backend/scripts/seed-demo.js
+@@ -16,6 +16,9 @@ const dateAt = (days) => {
+ const today = dateAt(0);
+ const fiveDaysAgo = dateAt(-5);
+ const tenDaysAgo = dateAt(-10);
++const fifteenDaysAgo = dateAt(-15);
++const previousPeriodStart = dateAt(-21);
++const previousPeriodEnd = dateAt(-11);
+ 
+ const connection = await mysql.createConnection({
+   host: env.database.host,
+@@ -113,6 +116,7 @@ try {
+ 
+   await movement(saleCategory, 'INGRESO', 8500, today, 'Venda de produ\u00e7\u00e3o de soja');
+   await movement(fertilizerCategory, 'GASTO', 2100, fiveDaysAgo, 'Compra de fertilizantes');
++  await movement(fertilizerCategory, 'GASTO', 1000, fifteenDaysAgo, 'Compra anterior de fertilizantes');
+   await movement(fuelCategory, 'GASTO', 780, tenDaysAgo, 'Combust\u00edvel para m\u00e1quinas');
+   await movement(maintenanceCategory, 'GASTO', 460, tenDaysAgo, 'Manuten\u00e7\u00e3o de equipamento');
+ 
+@@ -142,10 +146,20 @@ try {
+         despesas: '3340.00',
+         saldo: '5160.00',
+       },
++      periodo_anterior: {
++        inicio: previousPeriodStart,
++        fim: previousPeriodEnd,
++        receitas: '0.00',
++        despesas: '1000.00',
++        saldo: '-1000.00',
++      },
+       alertas_despesas: [
+         {
+           categoria: 'Fertilizantes e insumos',
+-          percentual_aumento: 35,
++          percentual_aumento: 110,
++          percentual_configurado: 20,
++          total_anterior: '1000.00',
++          total_atual: '2100.00',
+         },
+       ],
+       movimentacoes_atipicas: [],
+diff --git a/compose.yaml b/compose.yaml
+new file mode 100644
+index 0000000..3b25cad
+--- /dev/null
++++ b/compose.yaml
+@@ -0,0 +1,58 @@
++services:
++  db:
++    image: mysql:8.0
++    environment:
++      MYSQL_DATABASE: campodigital
++      MYSQL_USER: campodigital
++      MYSQL_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
++      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no arquivo .env}
++    volumes:
++      - mysql_data:/var/lib/mysql
++    healthcheck:
++      test: ["CMD-SHELL", "mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" --password=\"$$MYSQL_PASSWORD\" -e 'SELECT 1' >/dev/null 2>&1"]
++      interval: 10s
++      timeout: 5s
++      retries: 20
++      start_period: 30s
++    restart: unless-stopped
++
++  migrate:
++    build: ./campodigital-backend
++    environment: &backend_env
++      NODE_ENV: production
++      PORT: 3000
++      DB_HOST: db
++      DB_PORT: 3306
++      DB_NAME: campodigital
++      DB_USER: campodigital
++      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
++      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?Defina AUTH_TOKEN_SECRET no arquivo .env}
++      AI_SERVICE_URL: http://ai:8001
++    command: ["npm", "run", "db:migrate"]
++    depends_on:
++      db:
++        condition: service_healthy
++    restart: "no"
++
++  ai:
++    build: ./campodigital-ai
++    environment:
++      AI_HOST: 0.0.0.0
++      AI_PORT: 8001
++      AI_OCR_LANGUAGE: por
++    restart: unless-stopped
++
++  app:
++    build: ./campodigital-backend
++    environment: *backend_env
++    ports:
++      - "3000:3000"
++    depends_on:
++      migrate:
++        condition: service_completed_successfully
++      ai:
++        condition: service_started
++    restart: unless-stopped
++
++volumes:
++  mysql_data:
+-- 
+2.56.1
+

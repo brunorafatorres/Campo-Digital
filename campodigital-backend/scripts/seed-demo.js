@@ -16,6 +16,12 @@ const dateAt = (days) => {
 const today = dateAt(0);
 const fiveDaysAgo = dateAt(-5);
 const tenDaysAgo = dateAt(-10);
+const DAY_MS = 86_400_000;
+const monthAnchor = new Date();
+const monthStart = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth(), 1));
+const monthDays = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth() + 1, 0)).getUTCDate();
+const comparisonEnd = new Date(monthStart.getTime() - DAY_MS);
+const comparisonDate = new Date(comparisonEnd.getTime() - ((monthDays - 1) * DAY_MS)).toISOString().slice(0, 10);
 
 const connection = await mysql.createConnection({
   host: env.database.host,
@@ -113,6 +119,8 @@ try {
 
   await movement(saleCategory, 'INGRESO', 8500, today, 'Venda de produ\u00e7\u00e3o de soja');
   await movement(fertilizerCategory, 'GASTO', 2100, fiveDaysAgo, 'Compra de fertilizantes');
+  await movement(fertilizerCategory, 'GASTO', 1500, comparisonDate, 'Compra comparativa de fertilizantes');
+  await movement(fuelCategory, 'GASTO', 400, comparisonDate, 'Combustível comparativo para máquinas');
   await movement(fuelCategory, 'GASTO', 780, tenDaysAgo, 'Combust\u00edvel para m\u00e1quinas');
   await movement(maintenanceCategory, 'GASTO', 460, tenDaysAgo, 'Manuten\u00e7\u00e3o de equipamento');
 

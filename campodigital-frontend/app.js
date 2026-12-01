@@ -416,6 +416,7 @@ function escapeHtml(value) {
 
 const finance = createFinance({ api, toast, onUnauthorized: logout });
 const insights = createInsights({ api, toast, onUnauthorized: logout });
+window.addEventListener('campodigital:notifications-refresh', loadNotifications);
 
 $('#login-tab').addEventListener('click', () => setMode('login'));
 $('#register-tab').addEventListener('click', () => setMode('register'));

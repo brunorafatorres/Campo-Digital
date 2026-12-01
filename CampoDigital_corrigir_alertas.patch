@@ -1,0 +1,78 @@
+diff --git a/campodigital-backend/public/insights.js b/campodigital-backend/public/insights.js
+index c38e644..785f974 100644
+--- a/campodigital-backend/public/insights.js
++++ b/campodigital-backend/public/insights.js
+@@ -150,6 +150,7 @@ export function createInsights({ api, toast, onUnauthorized }) {
+       if (session !== epoch) return;
+       render(result.insight);
+       await loadHistory();
++      window.dispatchEvent(new CustomEvent('campodigital:notifications-refresh'));
+       toast('Análise financeira gerada.');
+     } catch (requestError) {
+       if (session !== epoch) return;
+
+diff --git a/campodigital-backend/public/app.js b/campodigital-backend/public/app.js
+index bc4d900..aebfe3b 100644
+--- a/campodigital-backend/public/app.js
++++ b/campodigital-backend/public/app.js
+@@ -427,6 +427,7 @@ function togglePasswordVisibility() {
+ 
+ const finance = createFinance({ api, toast, onUnauthorized: logout });
+ const insights = createInsights({ api, toast, onUnauthorized: logout });
++window.addEventListener('campodigital:notifications-refresh', loadNotifications);
+ 
+ $('#login-tab').addEventListener('click', () => setMode('login'));
+ $('#register-tab').addEventListener('click', () => setMode('register'));
+
+diff --git a/campodigital-frontend/insights.js b/campodigital-frontend/insights.js
+index c38e644..785f974 100644
+--- a/campodigital-frontend/insights.js
++++ b/campodigital-frontend/insights.js
+@@ -150,6 +150,7 @@ export function createInsights({ api, toast, onUnauthorized }) {
+       if (session !== epoch) return;
+       render(result.insight);
+       await loadHistory();
++      window.dispatchEvent(new CustomEvent('campodigital:notifications-refresh'));
+       toast('Análise financeira gerada.');
+     } catch (requestError) {
+       if (session !== epoch) return;
+
+diff --git a/campodigital-frontend/app.js b/campodigital-frontend/app.js
+index d11eaca..c46b303 100644
+--- a/campodigital-frontend/app.js
++++ b/campodigital-frontend/app.js
+@@ -416,6 +416,7 @@ function escapeHtml(value) {
+ 
+ const finance = createFinance({ api, toast, onUnauthorized: logout });
+ const insights = createInsights({ api, toast, onUnauthorized: logout });
++window.addEventListener('campodigital:notifications-refresh', loadNotifications);
+ 
+ $('#login-tab').addEventListener('click', () => setMode('login'));
+ $('#register-tab').addEventListener('click', () => setMode('register'));
+
+diff --git a/campodigital-backend/scripts/seed-demo.js b/campodigital-backend/scripts/seed-demo.js
+index b78b704..77731c7 100644
+--- a/campodigital-backend/scripts/seed-demo.js
++++ b/campodigital-backend/scripts/seed-demo.js
+@@ -16,6 +16,12 @@ const dateAt = (days) => {
+ const today = dateAt(0);
+ const fiveDaysAgo = dateAt(-5);
+ const tenDaysAgo = dateAt(-10);
++const DAY_MS = 86_400_000;
++const monthAnchor = new Date();
++const monthStart = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth(), 1));
++const monthDays = new Date(Date.UTC(monthAnchor.getUTCFullYear(), monthAnchor.getUTCMonth() + 1, 0)).getUTCDate();
++const comparisonEnd = new Date(monthStart.getTime() - DAY_MS);
++const comparisonDate = new Date(comparisonEnd.getTime() - ((monthDays - 1) * DAY_MS)).toISOString().slice(0, 10);
+ 
+ const connection = await mysql.createConnection({
+   host: env.database.host,
+@@ -113,6 +119,8 @@ try {
+ 
+   await movement(saleCategory, 'INGRESO', 8500, today, 'Venda de produ\u00e7\u00e3o de soja');
+   await movement(fertilizerCategory, 'GASTO', 2100, fiveDaysAgo, 'Compra de fertilizantes');
++  await movement(fertilizerCategory, 'GASTO', 1500, comparisonDate, 'Compra comparativa de fertilizantes');
++  await movement(fuelCategory, 'GASTO', 400, comparisonDate, 'Combustível comparativo para máquinas');
+   await movement(fuelCategory, 'GASTO', 780, tenDaysAgo, 'Combust\u00edvel para m\u00e1quinas');
+   await movement(maintenanceCategory, 'GASTO', 460, tenDaysAgo, 'Manuten\u00e7\u00e3o de equipamento');
+ 
