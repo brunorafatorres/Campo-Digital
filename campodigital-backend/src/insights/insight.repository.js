@@ -19,7 +19,7 @@ function present(row) {
     tipo: row.tipo,
     titulo: row.titulo,
     mensagem: row.mensagem,
-    dados_referencia: parseReference(row.dados_referencia),
+    dados_referencia: parseReference(row.datos_referencia ?? row.dados_referencia),
     gerado_por_ia: Boolean(row.es_sugerencia),
     foi_util: row.foi_util === null || row.foi_util === undefined ? null : Boolean(row.foi_util),
     avaliado_em: row.avaliado_em ?? null,
@@ -37,6 +37,8 @@ const SUMMARY_SQL = `SELECT COUNT(*) AS quantidade,
 export function createInsightRepository(database) {
   return {
     async notifications(userId) {
+      const preferences = await this.getPreferences(userId);
+      if (!preferences.alertas_ativas) return [];
       const [rows] = await database.execute(
         `SELECT id, datos_referencia,
                 DATE_FORMAT(periodo_inicio, '%Y-%m-%d') AS periodo_inicio,
@@ -46,35 +48,44 @@ export function createInsightRepository(database) {
           WHERE usuario_id = ?
           ORDER BY creado_en DESC, id DESC LIMIT 20`, [userId],
       );
-      return buildNotifications(rows);
+      return buildNotifications(rows, preferences);
     },
     async getPreferences(userId) {
       const [rows] = await database.execute(
-        `SELECT alertas_activas, frecuencia,
-                CAST(porcentaje_variacion AS CHAR) AS percentual_variacao
+        `SELECT alertas_activas, frecuencia, avisar_aumento, avisar_atipicas,
+                CAST(porcentaje_variacion AS CHAR) AS percentual_variacao,
+                CAST(valor_minimo_aumento AS CHAR) AS valor_minimo_aumento
            FROM preferencias_alertas
           WHERE usuario_id = ? LIMIT 1`,
         [userId],
       );
       if (!rows[0]) {
-        return { alertas_ativas: true, frequencia: 'SEMANAL', percentual_variacao: '20.00' };
+        return { alertas_ativas: true, frequencia: 'INMEDIATA', percentual_variacao: '20.00',
+          valor_minimo_aumento: '0.00', avisar_aumento: true, avisar_atipicas: true };
       }
       return {
         alertas_ativas: Boolean(rows[0].alertas_activas),
         frequencia: rows[0].frecuencia,
         percentual_variacao: rows[0].percentual_variacao,
+        valor_minimo_aumento: rows[0].valor_minimo_aumento,
+        avisar_aumento: Boolean(rows[0].avisar_aumento),
+        avisar_atipicas: Boolean(rows[0].avisar_atipicas),
       };
     },
 
     async savePreferences(userId, preferences) {
       await database.execute(
         `INSERT INTO preferencias_alertas
-          (usuario_id, alertas_activas, frecuencia, porcentaje_variacion)
-         VALUES (?, ?, ?, ?)
+          (usuario_id, alertas_activas, frecuencia, porcentaje_variacion,
+           valor_minimo_aumento, avisar_aumento, avisar_atipicas)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE alertas_activas = VALUES(alertas_activas),
-           frecuencia = VALUES(frecuencia), porcentaje_variacion = VALUES(porcentaje_variacion)`,
+           frecuencia = VALUES(frecuencia), porcentaje_variacion = VALUES(porcentaje_variacion),
+           valor_minimo_aumento = VALUES(valor_minimo_aumento),
+           avisar_aumento = VALUES(avisar_aumento), avisar_atipicas = VALUES(avisar_atipicas)`,
         [userId, preferences.alertas_ativas, preferences.frequencia,
-          preferences.percentual_variacao],
+          preferences.percentual_variacao, preferences.valor_minimo_aumento,
+          preferences.avisar_aumento, preferences.avisar_atipicas],
       );
       return this.getPreferences(userId);
     },

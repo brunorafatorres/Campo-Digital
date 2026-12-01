@@ -10,18 +10,25 @@ export function createInsights({ api, toast, onUnauthorized }) {
   let history = [];
   let epoch = 0;
   let currentInsightId = null;
+  let currentPeriod = null;
 
-  function comparison(item) {
-    if (!item || item.direcao === 'SEM_BASE') return 'Sem base anterior para comparação';
-    if (item.direcao === 'ESTAVEL') return 'Estável em relação ao período anterior';
+  function comparison(item, current, previous) {
+    if (current == null || previous == null) return 'Sem dados para comparação';
+    const amounts = `${money(previous)} → ${money(current)}`;
+    if (!item || item.direcao === 'SEM_BASE') return `${amounts} · Sem base anterior para calcular porcentagem`;
+    if (item.direcao === 'ESTAVEL') return `${amounts} · Estável`;
     const signal = item.direcao === 'AUMENTO' ? '↑' : '↓';
     const label = item.direcao === 'AUMENTO' ? 'aumento' : 'redução';
-    return `${signal} ${Math.abs(Number(item.percentual)).toFixed(1)}% de ${label}`;
+    const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
+      .format(Math.abs(Number(item.percentual)));
+    const smallBase = Math.abs(Number(item.percentual)) >= 1000 ? ' · Base anterior pequena' : '';
+    return `${amounts} · ${signal} ${percent}% de ${label}${smallBase}`;
   }
 
   function render(insight) {
     if (!insight) {
       currentInsightId = null;
+      currentPeriod = null;
       $('#insight-result').classList.add('hidden');
       return;
     }
@@ -33,11 +40,15 @@ export function createInsights({ api, toast, onUnauthorized }) {
     const unusual = data.movimentacoes_atipicas ?? [];
     const alerts = data.alertas_despesas ?? [];
     currentInsightId = insight.id;
+    currentPeriod = current.inicio && current.fim ? { inicio: current.inicio, fim: current.fim } : null;
+    $('#insight-view-movements').disabled = !currentPeriod;
 
     $('#insight-result').classList.remove('hidden');
     $('#insight-title').textContent = insight.titulo;
-    $('#insight-message').textContent = insight.mensagem;
-    $('#insight-periods').textContent = `Comparação: ${date(current.inicio)} a ${date(current.fim)} com ${date(previous.inicio)} a ${date(previous.fim)}`;
+    $('#insight-message').textContent = current.quantidade != null
+      ? `${current.quantidade} lançamento(s) no período. Compare os valores abaixo com ${previous.quantidade ?? 0} lançamento(s) no período anterior; porcentagens altas podem surgir quando o valor anterior era pequeno.`
+      : insight.mensagem;
+    $('#insight-periods').textContent = `Período atual: ${date(current.inicio)} a ${date(current.fim)} · Anterior: ${date(previous.inicio)} a ${date(previous.fim)}`;
     $('#insight-summary').innerHTML = [
       ['Receitas', current.receitas, 'income'],
       ['Despesas', current.despesas, 'expense'],
@@ -47,10 +58,10 @@ export function createInsights({ api, toast, onUnauthorized }) {
     </article>`).join('');
 
     $('#insight-comparisons').innerHTML = [
-      ['Receitas', comparisons.receitas],
-      ['Despesas', comparisons.despesas],
-      ['Saldo', comparisons.saldo],
-    ].map(([label, value]) => `<li><strong>${label}</strong><span>${escape(comparison(value))}</span></li>`).join('');
+      ['Receitas', comparisons.receitas, current.receitas, previous.receitas],
+      ['Despesas', comparisons.despesas, current.despesas, previous.despesas],
+      ['Saldo', comparisons.saldo, current.saldo, previous.saldo],
+    ].map(([label, value, now, before]) => `<li><strong>${label}</strong><span>${escape(comparison(value, now, before))}</span></li>`).join('');
 
     $('#insight-categories').innerHTML = categories.length
       ? categories.slice(0, 5).map((item) => `<li>
@@ -67,8 +78,8 @@ export function createInsights({ api, toast, onUnauthorized }) {
       : '<li class="insight-empty">Nenhuma movimentação atípica foi identificada com os dados disponíveis.</li>';
     $('#insight-alerts').innerHTML = alerts.length
       ? alerts.map((item) => `<li>
-          <div><strong>${escape(item.categoria)}</strong><small>Limite configurado: ${Number(item.percentual_configurado).toFixed(1)}%</small></div>
-          <span>↑ ${Number(item.percentual_aumento).toFixed(1)}% · ${escape(money(item.total_anterior))} para ${escape(money(item.total_atual))}</span>
+          <div><strong>${escape(item.categoria)}</strong><small>${item.percentual_configurado == null ? 'Aumento identificado' : `Limite: ${Number(item.percentual_configurado).toFixed(1)}%`}</small></div>
+          <span>${item.percentual_aumento == null ? '' : `↑ ${Number(item.percentual_aumento).toFixed(1)}%`}${item.total_anterior == null || item.total_atual == null ? '' : ` · ${escape(money(item.total_anterior))} para ${escape(money(item.total_atual))}`}</span>
         </li>`).join('')
       : '<li class="insight-empty">Nenhum aumento ultrapassou o percentual configurado.</li>';
     document.querySelectorAll('[data-insight-rating]').forEach((button) => {
@@ -100,8 +111,10 @@ export function createInsights({ api, toast, onUnauthorized }) {
     const result = await api('/api/insights/preferencias');
     if (session !== epoch) return;
     $('#alerts-active').checked = result.preferencias.alertas_ativas;
-    $('#alerts-frequency').value = result.preferencias.frequencia;
+    $('#alerts-expenses').checked = result.preferencias.avisar_aumento !== false;
+    $('#alerts-unusual').checked = result.preferencias.avisar_atipicas !== false;
     $('#alerts-percentage').value = result.preferencias.percentual_variacao;
+    $('#alerts-minimum').value = result.preferencias.valor_minimo_aumento ?? 0;
   }
 
   $('#alert-preferences-form').addEventListener('submit', async (event) => {
@@ -116,11 +129,15 @@ export function createInsights({ api, toast, onUnauthorized }) {
         method: 'PUT',
         body: JSON.stringify({
           alertas_ativas: $('#alerts-active').checked,
-          frequencia: $('#alerts-frequency').value,
+          frequencia: 'INMEDIATA',
           percentual_variacao: Number($('#alerts-percentage').value),
+          valor_minimo_aumento: Number($('#alerts-minimum').value),
+          avisar_aumento: $('#alerts-expenses').checked,
+          avisar_atipicas: $('#alerts-unusual').checked,
         }),
       });
       if (session !== epoch) return;
+      window.dispatchEvent(new CustomEvent('campodigital:notifications-refresh'));
       toast('Preferências de alertas salvas.');
     } catch (requestError) {
       if (session !== epoch) return;
@@ -173,6 +190,9 @@ export function createInsights({ api, toast, onUnauthorized }) {
     if (!button) return;
     render(history.find((item) => String(item.id) === button.dataset.insightId));
     $('#insight-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#insight-view-movements').addEventListener('click', () => {
+    if (currentPeriod) window.dispatchEvent(new CustomEvent('campodigital:show-insight-movements', { detail: currentPeriod }));
   });
 
   $('#insight-result').addEventListener('click', async (event) => {

@@ -43,11 +43,13 @@ function variation(current, previous) {
   };
 }
 
-function comparisonText(label, comparison) {
+function comparisonText(label, comparison, current, previous) {
   if (comparison.direcao === 'SEM_BASE') return `${label}: não havia valor no período anterior.`;
   if (comparison.direcao === 'ESTAVEL') return `${label}: permaneceu estável em relação ao período anterior.`;
   const action = comparison.direcao === 'AUMENTO' ? 'aumentou' : 'reduziu';
-  return `${label}: ${action} ${Math.abs(comparison.percentual).toFixed(1)}% em relação ao período anterior.`;
+  const detail = Math.abs(comparison.percentual) >= 1000
+    ? ' A porcentagem é alta porque a base anterior era pequena.' : '';
+  return `${label}: ${action} de ${money(previous)} para ${money(current)} (${Math.abs(comparison.percentual).toFixed(1)}%).${detail}`;
 }
 
 function anomalies(movements, stats) {
@@ -74,8 +76,9 @@ function anomalies(movements, stats) {
 }
 
 function expenseAlerts(currentCategories, previousCategories, preferences) {
-  if (!preferences.alertas_ativas) return [];
+  if (!preferences.alertas_ativas || preferences.avisar_aumento === false) return [];
   const threshold = Number(preferences.percentual_variacao);
+  const minimum = Number(preferences.valor_minimo_aumento ?? 0);
   const previousByCategory = new Map(previousCategories.map((item) => [
     String(item.categoria_id), Number(item.total),
   ]));
@@ -84,7 +87,7 @@ function expenseAlerts(currentCategories, previousCategories, preferences) {
     if (previous <= 0) return [];
     const current = Number(item.total);
     const percentage = ((current - previous) / previous) * 100;
-    if (percentage < threshold) return [];
+    if (percentage < threshold || current - previous < minimum) return [];
     return [{
       categoria_id: item.categoria_id,
       categoria: item.categoria,
@@ -141,8 +144,8 @@ export function createInsightService(repository) {
       const alerts = expenseAlerts(categories, previousCategories, preferences);
       const messages = [
         `No período de ${formatDate(input.inicio)} a ${formatDate(input.fim)}, foram registradas ${money(current.receitas)} em receitas, ${money(current.despesas)} em despesas e saldo de ${money(current.saldo)}.`,
-        comparisonText('Receitas', comparisons.receitas),
-        comparisonText('Despesas', comparisons.despesas),
+        comparisonText('Receitas', comparisons.receitas, current.receitas, previous.receitas),
+        comparisonText('Despesas', comparisons.despesas, current.despesas, previous.despesas),
       ];
       if (categoryImpact[0]) {
         messages.push(`${categoryImpact[0].categoria} foi a categoria com maior impacto nas despesas, representando ${categoryImpact[0].percentual.toFixed(1)}% do total.`);
@@ -195,10 +198,21 @@ export function createInsightService(repository) {
       if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) {
         throw fail('O percentual mínimo deve estar entre 0,01 e 100.');
       }
+      const minimum = Number(input.valor_minimo_aumento ?? 0);
+      if (!Number.isFinite(minimum) || minimum < 0 || minimum > 999999999999.99) {
+        throw fail('O aumento mínimo em reais deve ser um valor válido a partir de zero.');
+      }
+      if (input.avisar_aumento !== undefined && typeof input.avisar_aumento !== 'boolean'
+        || input.avisar_atipicas !== undefined && typeof input.avisar_atipicas !== 'boolean') {
+        throw fail('Selecione os tipos de alerta desejados.');
+      }
       return repository.savePreferences(userId, {
         alertas_ativas: input.alertas_ativas,
         frequencia: input.frequencia,
         percentual_variacao: Number(percentage.toFixed(2)),
+        valor_minimo_aumento: Number(minimum.toFixed(2)),
+        avisar_aumento: input.avisar_aumento ?? true,
+        avisar_atipicas: input.avisar_atipicas ?? true,
       });
     },
 

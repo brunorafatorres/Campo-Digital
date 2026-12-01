@@ -397,3 +397,25 @@ button:focus-visible { outline: 2px solid var(--forest-2); outline-offset: 3px; 
   .notification-label, .user-chip-details { display: none; }
   .notification-button { padding: 10px; }
 }
+
+.month-navigation { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 18px; padding: 14px 18px; }
+.month-navigation .field { min-width: 175px; margin: 0; }
+.month-navigation button { min-height: 48px; }
+.month-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.chart-heading small { display: block; margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.alert-preferences-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+.alert-preferences-intro, .alert-preferences-form .form-error { grid-column: 1 / -1; }
+.alert-preferences-form .field { align-self: start; }
+.alert-preferences-form .field small { line-height: 1.4; }
+.alert-list-heading { margin: 22px 0 12px; font-size: 19px; }
+.insight-list li { align-items: center; }
+.insight-list li > span { max-width: 68%; line-height: 1.45; }
+#insight-view-movements { margin-top: 12px; }
+@media (max-width: 620px) {
+  .month-navigation { display: grid; grid-template-columns: 1fr 1fr; }
+  .month-navigation .field { grid-column: 1 / -1; grid-row: 1; }
+  .alert-preferences-form { grid-template-columns: 1fr; }
+  .alert-preferences-intro, .alert-preferences-form .form-error { grid-column: 1; }
+  .insight-list li { align-items: start; flex-direction: column; }
+  .insight-list li > span { max-width: none; text-align: left; }
+}

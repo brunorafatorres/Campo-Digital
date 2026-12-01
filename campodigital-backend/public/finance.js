@@ -10,6 +10,15 @@ export function createFinance({ api, toast, onUnauthorized }) {
       .format(new Date(Date.UTC(year, month - 1, 1))).replace(' de ', ' ');
   };
   const localDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const monthDates = (month) => {
+    const [year, number] = month.split('-').map(Number);
+    return { desde: `${month}-01`, hasta: localDate(new Date(year, number, 0)) };
+  };
+  const shiftMonth = (month, offset) => {
+    const [year, number] = month.split('-').map(Number);
+    const shifted = new Date(year, number - 1 + offset, 1);
+    return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
+  };
   let categories = [];
   let movements = [];
   let filters = {};
@@ -203,7 +212,7 @@ export function createFinance({ api, toast, onUnauthorized }) {
     $('#movement-next').disabled = page >= totalPages;
   }
 
-  function renderCharts(result) {
+  function renderCharts(result, evolutionRows) {
     const categoryMax = Math.max(0, ...result.categorias.map((item) => Number(item.total)));
     $('#category-chart-empty').classList.toggle('hidden', result.categorias.length > 0);
     $('#category-chart').innerHTML = result.categorias.map((item) => {
@@ -217,10 +226,18 @@ export function createFinance({ api, toast, onUnauthorized }) {
       </div>`;
     }).join('');
 
-    const periodMax = Math.max(0, ...result.periodos.flatMap((item) =>
+    const endMonth = $('#selected-month').value || filters.hasta?.slice(0, 7)
+      || evolutionRows.at(-1)?.periodo || localDate(new Date()).slice(0, 7);
+    const byMonth = new Map(evolutionRows.map((item) => [item.periodo, item]));
+    const periods = Array.from({ length: 6 }, (_, index) => {
+      const periodo = shiftMonth(endMonth, index - 5);
+      return byMonth.get(periodo) ?? { periodo, total_ingresos: '0', total_gastos: '0', saldo: '0' };
+    });
+    $('#evolution-label').textContent = `Seis meses até ${displayMonth(endMonth)}; meses sem registros aparecem zerados.`;
+    const periodMax = Math.max(0, ...periods.flatMap((item) =>
       [Number(item.total_ingresos), Number(item.total_gastos)]));
-    $('#period-chart-empty').classList.toggle('hidden', result.periodos.length > 0);
-    $('#period-chart').innerHTML = result.periodos.map((item) => {
+    $('#period-chart-empty').classList.toggle('hidden', periodMax > 0);
+    $('#period-chart').innerHTML = periodMax ? periods.map((item) => {
       const income = Number(item.total_ingresos);
       const expense = Number(item.total_gastos);
       const incomeHeight = periodMax ? Math.max(income > 0 ? 2 : 0, (income / periodMax) * 100) : 0;
@@ -232,7 +249,7 @@ export function createFinance({ api, toast, onUnauthorized }) {
         </div>
         <strong>${escape(displayMonth(item.periodo))}</strong><small>Saldo ${escape(money(item.saldo))}</small>
       </div>`;
-    }).join('');
+    }).join('') : '';
   }
 
   async function refresh() {
@@ -245,9 +262,17 @@ export function createFinance({ api, toast, onUnauthorized }) {
     try {
       const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value));
       query.set('pagina', String(page));
-      const [result, charts] = await Promise.all([
+      const evolutionQuery = new URLSearchParams(query);
+      const endMonth = $('#selected-month').value || filters.hasta?.slice(0, 7)
+        || filters.desde?.slice(0, 7);
+      if (endMonth) {
+        evolutionQuery.set('desde', `${shiftMonth(endMonth, -5)}-01`);
+        evolutionQuery.set('hasta', monthDates(endMonth).hasta);
+      }
+      const [result, charts, evolution] = await Promise.all([
         api(`/api/movimientos?${query}`),
         api(`/api/movimientos/graficos?${query}`),
+        endMonth ? api(`/api/movimientos/graficos?${evolutionQuery}`) : Promise.resolve(null),
       ]);
       if (version !== requestVersion || session !== epoch) return;
       if (page > result.paginacion.total_paginas) {
@@ -255,7 +280,7 @@ export function createFinance({ api, toast, onUnauthorized }) {
         return await refresh();
       }
       render(result);
-      renderCharts(charts);
+      renderCharts(charts, evolution?.periodos ?? charts.periodos);
       $('#movement-results').classList.remove('hidden');
     } catch (error) {
       if (version !== requestVersion || session !== epoch) return;
@@ -294,8 +319,10 @@ export function createFinance({ api, toast, onUnauthorized }) {
         || (filters.tipo && saved.tipo !== filters.tipo)
         || (filters.categoria_id && String(saved.categoria_id) !== filters.categoria_id);
       if (hiddenByFilters) {
-        $('#filter-from').value = saved.fecha;
-        $('#filter-to').value = saved.fecha;
+        $('#selected-month').value = saved.fecha.slice(0, 7);
+        const month = monthDates($('#selected-month').value);
+        $('#filter-from').value = month.desde;
+        $('#filter-to').value = month.hasta;
         $('#filter-type').value = '';
         categoryOptions();
         $('#filter-category').value = '';
@@ -304,7 +331,7 @@ export function createFinance({ api, toast, onUnauthorized }) {
       page = 1;
       resetForm();
       await refresh();
-      if (session === epoch) toast(`${id ? 'Movimentação atualizada.' : 'Movimentação cadastrada.'}${hiddenByFilters ? ` Exibindo lançamentos de ${displayDate(saved.fecha)}.` : ''}`);
+      if (session === epoch) toast(`${id ? 'Movimentação atualizada.' : 'Movimentação cadastrada.'}${hiddenByFilters ? ` Exibindo ${displayMonth(saved.fecha.slice(0, 7))}.` : ''}`);
     } catch (error) {
       if (session !== epoch) return;
       if (error.status === 401) { onUnauthorized(); toast('Sua sessão expirou. Entre novamente.'); return; }
@@ -337,11 +364,29 @@ export function createFinance({ api, toast, onUnauthorized }) {
       $('#movement-list-error').textContent = 'A data inicial deve ser anterior ou igual à data final.';
       return;
     }
+    $('#selected-month').value = '';
     filters = readFilters(); page = 1; refresh();
   });
   $('#movement-clear-filters').addEventListener('click', () => {
-    $('#movement-filters').reset(); categoryOptions(); filters = readFilters(); page = 1; refresh();
+    $('#movement-filters').reset(); $('#selected-month').value = '';
+    categoryOptions(); filters = readFilters(); page = 1; refresh();
   });
+  function chooseMonth(month) {
+    if (!/^\d{4}-\d{2}$/.test(month) || month < '1000-01' || month > '9999-12') return;
+    $('#selected-month').value = month;
+    const dates = monthDates(month);
+    $('#filter-from').value = dates.desde;
+    $('#filter-to').value = dates.hasta;
+    filters = readFilters(); page = 1; refresh();
+  }
+  $('#selected-month').addEventListener('change', (event) => chooseMonth(event.target.value));
+  const activeMonth = () => $('#selected-month').value || filters.hasta?.slice(0, 7)
+    || localDate(new Date()).slice(0, 7);
+  for (const suffix of ['', '-list']) {
+    $(`#month-previous${suffix}`).addEventListener('click', () => chooseMonth(shiftMonth(activeMonth(), -1)));
+    $(`#month-next${suffix}`).addEventListener('click', () => chooseMonth(shiftMonth(activeMonth(), 1)));
+    $(`#month-current${suffix}`).addEventListener('click', () => chooseMonth(localDate(new Date()).slice(0, 7)));
+  }
   $('#movement-retry').addEventListener('click', refresh);
   $('#movement-prev').addEventListener('click', () => { if (page > 1) { page--; refresh(); } });
   $('#movement-next').addEventListener('click', () => { if (page < totalPages) { page++; refresh(); } });
@@ -402,13 +447,25 @@ export function createFinance({ api, toast, onUnauthorized }) {
 
   return {
     setCategories(items) { categories = items; categoryOptions(); },
+    showPeriod(inicio, fim) {
+      $('#filter-from').value = inicio;
+      $('#filter-to').value = fim;
+      $('#filter-type').value = '';
+      categoryOptions();
+      $('#filter-category').value = '';
+      $('#selected-month').value = '';
+      filters = readFilters(); page = 1;
+      return refresh();
+    },
     async start() {
       epoch++;
       page = 1;
       $('#movement-filters').reset();
       const now = new Date();
-      $('#filter-from').value = localDate(new Date(now.getFullYear(), now.getMonth(), 1));
-      $('#filter-to').value = localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      $('#selected-month').value = localDate(now).slice(0, 7);
+      const dates = monthDates($('#selected-month').value);
+      $('#filter-from').value = dates.desde;
+      $('#filter-to').value = dates.hasta;
       filters = readFilters(); resetForm();
       await refresh();
     },

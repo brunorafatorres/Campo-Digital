@@ -104,6 +104,17 @@ test('insights: gera resumo, comparação e categoria de maior impacto', async (
   assert.equal(insight.dados_referencia.categorias_despesas[0].percentual, 100);
 });
 
+test('insights: porcentagem alta mostra base anterior e valores reais', async () => {
+  const { repository } = fixture();
+  repository.summarize = async (_user, start) => ({ quantidade: 1,
+    receitas: start === '2026-11-01' ? '31000.00' : '100.00',
+    despesas: '0.00', saldo: start === '2026-11-01' ? '31000.00' : '100.00' });
+  const insight = await createInsightService(repository).analyze('7', { inicio: '2026-11-01', fim: '2026-11-30' });
+  assert.equal(insight.dados_referencia.comparacoes.receitas.percentual, 30900);
+  assert.match(insight.mensagem, /R\$\s?100,00 para R\$\s?31\.000,00/);
+  assert.match(insight.mensagem, /base anterior era pequena/);
+});
+
 test('insights: identifica movimentação acima do padrão histórico', async () => {
   const service = createInsightService(fixture().repository);
   const insight = await service.analyze('7', { inicio: '2026-09-01', fim: '2026-09-30' });
@@ -121,6 +132,16 @@ test('insights: gera alerta conforme percentual configurado pelo produtor', asyn
   assert.equal(insight.dados_referencia.alertas_despesas.length, 1);
   assert.equal(insight.dados_referencia.alertas_despesas[0].categoria, 'Combustível');
   assert.equal(insight.dados_referencia.alertas_despesas[0].percentual_aumento, 6.06);
+});
+
+test('insights: aumento de despesa precisa superar percentual e valor mínimo', async () => {
+  const data = fixture();
+  const service = createInsightService(data.repository);
+  await service.savePreferences('7', { alertas_ativas: true, frequencia: 'INMEDIATA',
+    percentual_variacao: 5, valor_minimo_aumento: 100, avisar_aumento: true,
+    avisar_atipicas: true });
+  const insight = await service.analyze('7', { inicio: '2026-09-01', fim: '2026-09-30' });
+  assert.deepEqual(insight.dados_referencia.alertas_despesas, []);
 });
 
 test('insights: respeita alertas desativados e valida as preferências', async () => {

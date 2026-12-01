@@ -105,6 +105,12 @@
             <div><p class="eyebrow">Resumo financeiro</p><h2>Visão geral</h2></div>
             <span id="period-label" class="period-chip">Mês atual</span>
           </div>
+          <div class="surface month-navigation" aria-label="Escolher mês para consulta e gráficos">
+            <button id="month-previous" class="secondary-button" type="button" aria-label="Mês anterior">← Anterior</button>
+            <label class="field"><span>Mês consultado</span><input id="selected-month" type="month" min="1000-01" max="9999-12"></label>
+            <button id="month-next" class="secondary-button" type="button" aria-label="Próximo mês">Próximo →</button>
+            <button id="month-current" class="secondary-button" type="button">Mês atual</button>
+          </div>
           <div class="summary-grid">
             <article class="summary-card income"><span>Receitas</span><strong id="total-income">—</strong><small>Receitas do período selecionado</small></article>
             <article class="summary-card expense"><span>Despesas</span><strong id="total-expense">—</strong><small>Despesas do período selecionado</small></article>
@@ -114,12 +120,12 @@
           <button class="secondary-button" type="button" data-go="movements">Ver movimentações e alterar filtros</button>
           <div class="finance-charts" aria-label="Gráficos financeiros">
             <article class="surface chart-card">
-              <div class="chart-heading"><div><p class="eyebrow">Distribuição</p><h3>Valores por categoria</h3></div><span class="chart-legend"><i class="income"></i>Receita <i class="expense"></i>Despesa</span></div>
+              <div class="chart-heading"><div><p class="eyebrow">Distribuição</p><h3>Valores por categoria</h3><small>Período selecionado na consulta</small></div><span class="chart-legend"><i class="income"></i>Receita <i class="expense"></i>Despesa</span></div>
               <p id="category-chart-empty" class="empty-state hidden">Cadastre movimentações para visualizar os valores por categoria.</p>
               <div id="category-chart" class="category-chart" role="list"></div>
             </article>
             <article class="surface chart-card">
-              <div class="chart-heading"><div><p class="eyebrow">Evolução</p><h3>Receitas e despesas por mês</h3></div><span class="chart-legend"><i class="income"></i>Receita <i class="expense"></i>Despesa</span></div>
+              <div class="chart-heading"><div><p class="eyebrow">Evolução</p><h3>Receitas e despesas por mês</h3><small id="evolution-label">Últimos seis meses até o mês escolhido</small></div><span class="chart-legend"><i class="income"></i>Receita <i class="expense"></i>Despesa</span></div>
               <p id="period-chart-empty" class="empty-state hidden">Ainda não há dados mensais neste período.</p>
               <div id="period-chart" class="period-chart" role="list"></div>
             </article>
@@ -211,6 +217,11 @@
           </form>
           <form id="movement-filters" class="surface movement-filters">
             <h3>Consultar lançamentos</h3>
+            <div class="month-shortcuts" aria-label="Atalhos para consultar meses">
+              <button id="month-previous-list" class="secondary-button" type="button">← Mês anterior</button>
+              <button id="month-next-list" class="secondary-button" type="button">Próximo mês →</button>
+              <button id="month-current-list" class="secondary-button" type="button">Mês atual</button>
+            </div>
             <div class="filter-grid">
               <label class="field"><span>De</span><input id="filter-from" type="date" min="1000-01-01" max="9999-12-31"></label>
               <label class="field"><span>Até</span><input id="filter-to" type="date" min="1000-01-01" max="9999-12-31"></label>
@@ -232,7 +243,21 @@
           </div>
         </section>
         <section id="alerts-section" class="content-section hidden">
-          <div class="section-heading"><div><p class="eyebrow">Acompanhamento financeiro</p><h2>Alertas do sistema</h2><p>Veja avisos gerados pelas análises financeiras da sua produção.</p></div></div>
+          <div class="section-heading"><div><p class="eyebrow">Acompanhamento financeiro</p><h2>Alertas do sistema</h2><p>Os alertas são atualizados quando você gera uma análise financeira. Toque em um aviso para ver os cálculos.</p></div></div>
+          <form id="alert-preferences-form" class="surface alert-preferences-form">
+            <div class="alert-preferences-intro">
+              <h3>Escolha quais avisos receber</h3>
+              <p>Os tipos e o valor mínimo também filtram avisos existentes; o percentual vale para as próximas análises. Nenhuma mensagem é enviada fora do sistema.</p>
+            </div>
+            <label class="toggle-row alert-toggle"><input id="alerts-active" type="checkbox"> Ativar alertas</label>
+            <label class="toggle-row alert-toggle"><input id="alerts-expenses" type="checkbox"> Aumentos de despesas</label>
+            <label class="toggle-row alert-toggle"><input id="alerts-unusual" type="checkbox"> Movimentações fora do padrão</label>
+            <label class="field"><span>Aumento percentual mínimo</span><input id="alerts-percentage" type="number" min="0.01" max="100" step="0.01" required><small>Ex.: 20% em relação ao período anterior.</small></label>
+            <label class="field"><span>Aumento mínimo em R$</span><input id="alerts-minimum" type="number" min="0" max="999999999999.99" step="0.01" required><small>Ex.: 100; use 0 para considerar qualquer valor.</small></label>
+            <button id="alerts-save" class="secondary-button" type="submit">Salvar preferências</button>
+            <p id="alerts-error" class="form-error" role="alert"></p>
+          </form>
+          <h3 class="alert-list-heading">Avisos encontrados</h3>
           <div class="surface alerts-page"><div id="alerts-list" class="notification-list" aria-live="polite"><p class="empty-state">Nenhum alerta registrado. Gere uma análise para verificar aumentos de despesas ou movimentações fora do padrão.</p></div></div>
         </section>
 
@@ -241,22 +266,10 @@
             <div>
               <p class="eyebrow">Inteligência financeira</p>
               <h2>Análises financeiras</h2>
-              <p>Escolha um período para comparar resultados e identificar pontos de atenção.</p>
+              <p>Escolha um período para comparar resultados e identificar pontos de atenção. Ajuste seus avisos na página Alertas.</p>
             </div>
             <span class="ai-label">Gerado por análise automática</span>
           </div>
-
-          <form id="alert-preferences-form" class="surface alert-preferences-form">
-            <div>
-              <h3>Preferências de alertas</h3>
-              <p>Defina quando um aumento de despesas deve ser destacado.</p>
-            </div>
-            <label class="toggle-row alert-toggle"><input id="alerts-active" type="checkbox"> Ativar alertas</label>
-            <label class="field"><span>Frequência</span><select id="alerts-frequency"><option value="INMEDIATA">A cada análise</option><option value="DIARIA">Diária</option><option value="SEMANAL">Semanal</option><option value="MENSUAL">Mensal</option></select></label>
-            <label class="field"><span>Aumento mínimo (%)</span><input id="alerts-percentage" type="number" min="0.01" max="100" step="0.01" required></label>
-            <button id="alerts-save" class="secondary-button" type="submit">Salvar preferências</button>
-            <p id="alerts-error" class="form-error" role="alert"></p>
-          </form>
 
           <form id="insight-form" class="surface insight-form">
             <div>
@@ -271,11 +284,12 @@
 
           <article id="insight-result" class="surface insight-result hidden" aria-live="polite">
             <div class="insight-result-heading">
-              <div><p class="eyebrow">Resultado mais recente</p><h3 id="insight-title"></h3></div>
+              <div><p class="eyebrow">Resultado selecionado</p><h3 id="insight-title"></h3></div>
               <span class="ai-label">Análise automática</span>
             </div>
             <p id="insight-message" class="insight-message"></p>
             <p id="insight-periods" class="insight-periods"></p>
+            <button id="insight-view-movements" class="secondary-button" type="button">Conferir lançamentos deste período</button>
             <div id="insight-summary" class="insight-summary"></div>
             <div class="insight-details-grid">
               <section><h4>Comparação com o período anterior</h4><ul id="insight-comparisons" class="insight-list"></ul></section>

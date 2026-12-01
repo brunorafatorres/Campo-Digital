@@ -16,16 +16,22 @@ function period(row) {
   return ` entre ${date(row.periodo_inicio)} e ${date(row.periodo_fin)}`;
 }
 
-export function buildNotifications(rows) {
+export function buildNotifications(rows, preferences = {}) {
+  if (preferences.alertas_ativas === false) return [];
   const seen = new Set();
   const notifications = [];
 
   for (const row of rows) {
     const data = reference(row.datos_referencia);
-    const expenses = Array.isArray(data.alertas_despesas) ? data.alertas_despesas : [];
-    const unusual = Array.isArray(data.movimentacoes_atipicas) ? data.movimentacoes_atipicas : [];
+    const expenses = preferences.avisar_aumento !== false && Array.isArray(data.alertas_despesas)
+      ? data.alertas_despesas : [];
+    const unusual = preferences.avisar_atipicas !== false && Array.isArray(data.movimentacoes_atipicas)
+      ? data.movimentacoes_atipicas : [];
 
     for (const [index, alert] of expenses.entries()) {
+      const increaseAmount = Number(alert.total_atual) - Number(alert.total_anterior);
+      if (preferences.valor_minimo_aumento > 0 && Number.isFinite(increaseAmount)
+        && increaseAmount < Number(preferences.valor_minimo_aumento)) continue;
       const category = String(alert.categoria || 'uma categoria');
       const key = `despesa:${alert.categoria_id || category}:${row.periodo_inicio}:${row.periodo_fin}`;
       if (seen.has(key)) continue;

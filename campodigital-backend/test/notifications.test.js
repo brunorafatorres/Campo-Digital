@@ -33,3 +33,11 @@ test('alertas antigos sem valores não apresentam NaN', () => {
   assert.match(notifications[0].mensagem, /Fertilizantes/);
   assert.doesNotMatch(notifications[0].mensagem, /NaN|undefined/);
 });
+
+test('produtor pode ocultar alertas atípicos ou aumentos pequenos', () => {
+  assert.equal(buildNotifications([row(5)], { avisar_atipicas: false, valor_minimo_aumento: 1200 }).length, 0);
+  const onlyUnusual = buildNotifications([row(5)], { avisar_aumento: false });
+  assert.equal(onlyUnusual.length, 1);
+  assert.equal(onlyUnusual[0].tipo, 'ATIPICA');
+  assert.deepEqual(buildNotifications([row(5)], { alertas_ativas: false }), []);
+});

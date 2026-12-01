@@ -126,6 +126,9 @@ CREATE TABLE IF NOT EXISTS preferencias_alertas (
   alertas_activas BOOLEAN NOT NULL DEFAULT TRUE,
   frecuencia ENUM('INMEDIATA', 'DIARIA', 'SEMANAL', 'MENSUAL') NOT NULL DEFAULT 'SEMANAL',
   porcentaje_variacion DECIMAL(5,2) NOT NULL DEFAULT 20.00,
+  valor_minimo_aumento DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+  avisar_aumento BOOLEAN NOT NULL DEFAULT TRUE,
+  avisar_atipicas BOOLEAN NOT NULL DEFAULT TRUE,
   actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_preferencias_usuario (usuario_id),
@@ -142,6 +145,33 @@ CREATE TABLE IF NOT EXISTS preferencias_alertas (
 -- instalações anteriores podem possuir activo/es_global e não possuir as
 -- colunas activa/es_sistema usadas pela aplicação atual.
 SET @schema_name = DATABASE();
+
+SET @has_minimum_increase = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'preferencias_alertas'
+     AND COLUMN_NAME = 'valor_minimo_aumento'
+);
+SET @sql = IF(@has_minimum_increase = 0,
+  'ALTER TABLE preferencias_alertas ADD COLUMN valor_minimo_aumento DECIMAL(14,2) NOT NULL DEFAULT 0.00 AFTER porcentaje_variacion', 'SELECT 1');
+PREPARE migration_statement FROM @sql; EXECUTE migration_statement; DEALLOCATE PREPARE migration_statement;
+
+SET @has_expense_notifications = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'preferencias_alertas'
+     AND COLUMN_NAME = 'avisar_aumento'
+);
+SET @sql = IF(@has_expense_notifications = 0,
+  'ALTER TABLE preferencias_alertas ADD COLUMN avisar_aumento BOOLEAN NOT NULL DEFAULT TRUE AFTER valor_minimo_aumento', 'SELECT 1');
+PREPARE migration_statement FROM @sql; EXECUTE migration_statement; DEALLOCATE PREPARE migration_statement;
+
+SET @has_unusual_notifications = (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+   WHERE TABLE_SCHEMA = @schema_name AND TABLE_NAME = 'preferencias_alertas'
+     AND COLUMN_NAME = 'avisar_atipicas'
+);
+SET @sql = IF(@has_unusual_notifications = 0,
+  'ALTER TABLE preferencias_alertas ADD COLUMN avisar_atipicas BOOLEAN NOT NULL DEFAULT TRUE AFTER avisar_aumento', 'SELECT 1');
+PREPARE migration_statement FROM @sql; EXECUTE migration_statement; DEALLOCATE PREPARE migration_statement;
 
 SET @has_phone = (
   SELECT COUNT(*) FROM information_schema.COLUMNS

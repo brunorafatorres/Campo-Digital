@@ -445,6 +445,10 @@ function togglePasswordVisibility() {
 
 const finance = createFinance({ api, toast, onUnauthorized: logout });
 const insights = createInsights({ api, toast, onUnauthorized: logout });
+window.addEventListener('campodigital:show-insight-movements', (event) => {
+  showSection('movements');
+  finance.showPeriod(event.detail.inicio, event.detail.fim).catch((error) => toast(error.message));
+});
 window.addEventListener('campodigital:notifications-refresh', () => {
   loadNotifications().catch((error) => toast(error.message));
 });
