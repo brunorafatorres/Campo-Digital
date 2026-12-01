@@ -26,7 +26,7 @@ export function createInvoiceAnalysisService(aiClient, categorySuggestionService
           });
           category = {
             ...result.categoria,
-            confianca: result.confianca,
+            confianca: result.gerada_por_ia !== false ? result.confianca : null,
             aprendeu_com_correcao: result.aprendeu_com_correcao,
           };
         } catch (error) {
@@ -48,7 +48,7 @@ export function createInvoiceAnalysisService(aiClient, categorySuggestionService
           valor: extracted.valor ?? '',
           fecha: extracted.data ?? '',
           categoria: category,
-          categoria_sugerida_id: category?.id ?? null,
+          categoria_sugerida_id: category?.confianca != null ? category.id : null,
           confianza_ia: category?.confianca ?? null,
         },
         fornecedor: supplier || null,

@@ -22,6 +22,25 @@ test('IA: reconhece as chaves das categorias do banco antigo', () => {
   assert.equal(categoryKey('Manutenção de equipamentos', 'GASTO'), 'MANUTENCAO');
 });
 
+test('nome claro de categoria prevalece sobre previsão incorreta do modelo', async () => {
+  const client = { async suggest() { assert.fail('Não deve consultar o modelo para categoria explícita.'); } };
+  const result = await createCategorySuggestionService(categoryService, client)
+    .suggest('7', { descripcion: 'compra de combustível', tipo: 'GASTO' });
+  assert.equal(result.categoria.id, 2);
+  assert.equal(result.gerada_por_ia, false);
+  assert.equal(result.confianca, null);
+});
+
+test('nome de categoria prevalece sobre correção apenas semelhante', async () => {
+  const client = { async suggest() { assert.fail('A categoria explícita dispensa o modelo.'); } };
+  const correctionRepository = { async listCorrections() {
+    return [{ categoria_id: 3, descripcion: 'combustível para o trator' }];
+  } };
+  const result = await createCategorySuggestionService(categoryService, client, correctionRepository)
+    .suggest('7', { descripcion: 'compra de combustível', tipo: 'GASTO' });
+  assert.equal(result.categoria.id, 2);
+});
+
 test('IA: devolve uma categoria visível do produtor e informa que é sugestão', async () => {
   const client = { async suggest(input) {
     assert.deepEqual(input.categorias_disponiveis, ['COMBUSTIVEL', 'OUTROS_GASTOS']);

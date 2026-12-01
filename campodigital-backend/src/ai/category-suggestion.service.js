@@ -39,6 +39,16 @@ function learnedMatch(description, corrections, candidates) {
     .sort((left, right) => right.score - left.score)[0] ?? null;
 }
 
+function namedCategoryMatch(description, candidates) {
+  const text = ` ${normalize(description)} `;
+  const matches = candidates.filter(({ item }) => {
+    const name = normalize(item.nombre);
+    return name.length >= 5 && text.includes(` ${name} `);
+  });
+  if (new Set(matches.map(({ item }) => normalize(item.nombre))).size !== 1) return null;
+  return matches.find(({ item }) => item.usuario_id != null)?.item ?? matches[0]?.item ?? null;
+}
+
 export function createCategorySuggestionService(categoryService, client, correctionRepository = null) {
   return {
     async suggest(userId, input = {}) {
@@ -57,18 +67,28 @@ export function createCategorySuggestionService(categoryService, client, correct
         throw fail('Não há categorias compatíveis disponíveis para a sugestão.', 422);
       }
 
-      if (correctionRepository) {
-        const corrections = await correctionRepository.listCorrections(userId, tipo);
-        const learned = learnedMatch(descripcion, corrections, candidates);
-        if (learned) {
-          return {
-            categoria: learned.category,
-            confianca: Number(Math.min(99, Math.max(70, learned.score * 100)).toFixed(2)),
-            gerada_por_ia: true,
-            aprendeu_com_correcao: true,
-            aviso: 'Sugestão personalizada com base em uma correção anterior. Você pode alterá-la antes de salvar.',
-          };
-        }
+      const corrections = correctionRepository
+        ? await correctionRepository.listCorrections(userId, tipo) : [];
+      const learned = learnedMatch(descripcion, corrections, candidates);
+      const named = namedCategoryMatch(descripcion, candidates);
+      if (learned && (normalize(learned.correction.descripcion) === normalize(descripcion) || !named)) {
+        return {
+          categoria: learned.category,
+          confianca: Number(Math.min(99, Math.max(70, learned.score * 100)).toFixed(2)),
+          gerada_por_ia: true,
+          aprendeu_com_correcao: true,
+          aviso: 'Sugestão personalizada com base em uma correção anterior. Você pode alterá-la antes de salvar.',
+        };
+      }
+      if (named) {
+        return {
+          categoria: named,
+          confianca: null,
+          gerada_por_ia: false,
+          aprendeu_com_correcao: false,
+          origem: 'CORRESPONDENCIA_NOME',
+          aviso: 'Categoria identificada diretamente na descrição. Você pode alterá-la antes de salvar.',
+        };
       }
 
       const prediction = await client.suggest({

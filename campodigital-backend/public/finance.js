@@ -86,12 +86,14 @@ export function createFinance({ api, toast, onUnauthorized }) {
         .find((item) => item.value === String(result.categoria.id));
       if (!option) throw new Error('A categoria sugerida não está disponível no formulário.');
       $('#movement-category').value = String(result.categoria.id);
-      aiSuggestion = {
+      aiSuggestion = result.gerada_por_ia ? {
         categoria_sugerida_id: result.categoria.id,
         confianza_ia: result.confianca,
-      };
+      } : null;
       status.className = 'ai-success';
-      status.textContent = result.aprendeu_com_correcao
+      status.textContent = !result.gerada_por_ia
+        ? `Categoria identificada na descrição: “${result.categoria.nombre}”. Você pode alterar antes de salvar.`
+        : result.aprendeu_com_correcao
         ? `Sugestão personalizada: “${result.categoria.nombre}” (${Number(result.confianca).toFixed(1)}%), com base em uma correção anterior.`
         : `IA sugeriu “${result.categoria.nombre}” (${Number(result.confianca).toFixed(1)}%). Você pode alterar antes de salvar.`;
     } catch (error) {
@@ -151,7 +153,9 @@ export function createFinance({ api, toast, onUnauthorized }) {
       status.className = result.aviso_categoria ? '' : 'ai-success';
       status.textContent = `${result.aviso} Esta movimentação ainda não foi cadastrada: confira os campos e clique em “Salvar movimentação”. Confiança da leitura: ${confidence.toFixed(0)}%.${needsReview}${reviewWarning}${result.aviso_categoria ? ` ${result.aviso_categoria}` : ''}`;
       $('#movement-ai-status').textContent = draft.categoria
-        ? `IA sugeriu “${draft.categoria.nombre}” (${Number(draft.confianza_ia).toFixed(1)}%). Revise ou altere antes de salvar.`
+        ? (draft.confianza_ia == null
+          ? `Categoria identificada na descrição: “${draft.categoria.nombre}”. Revise ou altere antes de salvar.`
+          : `IA sugeriu “${draft.categoria.nombre}” (${Number(draft.confianza_ia).toFixed(1)}%). Revise ou altere antes de salvar.`)
         : 'Escolha uma categoria manualmente ou solicite a sugestão de IA.';
       $('#movement-ai-status').className = draft.categoria ? 'ai-success' : '';
       $('#movement-description').focus();

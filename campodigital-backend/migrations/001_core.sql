@@ -318,6 +318,40 @@ PREPARE migration_statement FROM @sql;
 EXECUTE migration_statement;
 DEALLOCATE PREPARE migration_statement;
 
+-- Traduz nomes conhecidos das categorias existentes sem alterar IDs nem lançamentos.
+UPDATE categorias_financieras AS antiga
+LEFT JOIN categorias_financieras AS traduzida
+  ON traduzida.usuario_id <=> antiga.usuario_id AND traduzida.tipo = antiga.tipo
+  AND traduzida.id <> antiga.id
+  AND traduzida.nombre = CASE antiga.nombre
+    WHEN 'Venta de producción' THEN 'Venda de produção'
+    WHEN 'Venta de produção' THEN 'Venda de produção'
+    WHEN 'Venta de grãos' THEN 'Venda de grãos'
+    WHEN 'Otros ingresos' THEN 'Outras receitas'
+    WHEN 'Otros gastos' THEN 'Outras despesas'
+    WHEN 'Mano de obra' THEN 'Mão de obra'
+    ELSE antiga.nombre END
+SET antiga.nombre = CASE
+  WHEN traduzida.id IS NULL THEN CASE antiga.nombre
+    WHEN 'Venta de producción' THEN 'Venda de produção'
+    WHEN 'Venta de produção' THEN 'Venda de produção'
+    WHEN 'Venta de grãos' THEN 'Venda de grãos'
+    WHEN 'Otros ingresos' THEN 'Outras receitas'
+    WHEN 'Otros gastos' THEN 'Outras despesas'
+    WHEN 'Mano de obra' THEN 'Mão de obra'
+    ELSE antiga.nombre END
+  ELSE CASE antiga.nombre
+    WHEN 'Venta de producción' THEN 'Venda de produção (histórico)'
+    WHEN 'Venta de produção' THEN 'Venda de produção (histórico)'
+    WHEN 'Venta de grãos' THEN 'Venda de grãos (histórico)'
+    WHEN 'Otros ingresos' THEN 'Outras receitas (histórico)'
+    WHEN 'Otros gastos' THEN 'Outras despesas (histórico)'
+    WHEN 'Mano de obra' THEN 'Mão de obra (histórico)'
+    ELSE antiga.nombre END
+  END
+WHERE antiga.nombre IN ('Venta de producción', 'Venta de produção', 'Venta de grãos',
+  'Otros ingresos', 'Otros gastos', 'Mano de obra');
+
 SET @seed_sql = IF(
   @has_legacy_global > 0,
   'INSERT IGNORE INTO categorias_financieras (usuario_id, nombre, tipo, es_sistema, es_global) VALUES
@@ -331,12 +365,12 @@ SET @seed_sql = IF(
     (NULL, ''Transporte'', ''GASTO'', TRUE, TRUE),
     (NULL, ''Outros gastos'', ''GASTO'', TRUE, TRUE)',
   'INSERT IGNORE INTO categorias_financieras (usuario_id, nombre, tipo, es_sistema) VALUES
-    (NULL, ''Venta de producción'', ''INGRESO'', TRUE),
-    (NULL, ''Otros ingresos'', ''INGRESO'', TRUE),
+    (NULL, ''Venda de produção'', ''INGRESO'', TRUE),
+    (NULL, ''Outras receitas'', ''INGRESO'', TRUE),
     (NULL, ''Insumos'', ''GASTO'', TRUE),
     (NULL, ''Transporte'', ''GASTO'', TRUE),
-    (NULL, ''Mano de obra'', ''GASTO'', TRUE),
-    (NULL, ''Otros gastos'', ''GASTO'', TRUE)'
+    (NULL, ''Mão de obra'', ''GASTO'', TRUE),
+    (NULL, ''Outras despesas'', ''GASTO'', TRUE)'
 );
 PREPARE migration_statement FROM @seed_sql;
 EXECUTE migration_statement;

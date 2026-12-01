@@ -13,8 +13,7 @@
     <main id="auth-view" class="auth-shell">
       <section class="brand-panel" aria-labelledby="brand-title">
         <a class="brand" href="/" aria-label="CampoDigital, página inicial">
-          <span class="brand-mark" aria-hidden="true">C</span>
-          <span>CampoDigital</span>
+          <img class="brand-logo" src="/images/logo-campo-digital.png" alt="CampoDigital">
         </a>
         <div class="brand-copy">
           <p class="eyebrow">Gestão rural sem complicação</p>
@@ -30,7 +29,7 @@
 
       <section class="auth-panel">
         <div class="auth-card">
-          <p class="mobile-brand">CampoDigital</p>
+          <p class="mobile-brand"><img class="brand-logo" src="/images/logo-campo-digital.png" alt="CampoDigital"></p>
           <div class="auth-heading">
             <p class="eyebrow">Bem-vindo</p>
             <h2 id="auth-title">Entre na sua conta</h2>
@@ -69,17 +68,18 @@
     <div id="app-view" class="app-shell hidden">
       <aside class="sidebar">
         <a class="brand sidebar-brand" href="/">
-          <span class="brand-mark" aria-hidden="true">C</span>
-          <span>CampoDigital</span>
+          <img class="brand-logo" src="/images/logo-campo-digital.png" alt="CampoDigital">
         </a>
         <nav aria-label="Menu principal">
+          <p class="nav-heading">Início</p>
           <button class="nav-item active" data-section="dashboard"><span aria-hidden="true">▦</span> Visão geral</button>
-          <button class="nav-item" data-section="profile"><span aria-hidden="true">◯</span> Meu perfil</button>
+          <p class="nav-heading">Organização</p>
           <button class="nav-item" data-section="production"><span aria-hidden="true">♧</span> Minha produção</button>
-          <button class="nav-item" data-section="alerts"><span aria-hidden="true">!</span> Alertas</button>
           <button class="nav-item" data-section="categories"><span aria-hidden="true">≡</span> Categorias</button>
           <button class="nav-item" type="button" data-section="movements"><span aria-hidden="true">↕</span> Movimentações</button>
+          <p class="nav-heading">Acompanhamento</p>
           <button class="nav-item" type="button" data-section="insights"><span aria-hidden="true">✦</span> Análises</button>
+          <button class="nav-item" data-section="alerts"><span aria-hidden="true">!</span> Alertas</button>
         </nav>
         <button id="logout" class="logout-button" type="button">Sair da conta</button>
       </aside>
@@ -91,7 +91,13 @@
             <p class="topbar-kicker">Painel do produtor</p>
             <h1 id="welcome-title">Olá!</h1>
           </div>
-          <div class="topbar-actions"><button id="notifications-button" class="notification-button" type="button" aria-label="Ver notificações">♢<span id="notifications-count" class="notification-badge hidden">0</span></button><div class="user-chip"><span id="user-initial">P</span><div><strong id="user-name">Produtor</strong><small>Produtor rural</small></div></div></div>
+          <div class="topbar-actions">
+            <button id="notifications-button" class="notification-button" type="button" aria-label="Abrir alertas">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+              <span class="notification-label">Alertas</span><span id="notifications-count" class="notification-badge hidden">0</span>
+            </button>
+            <button id="profile-button" class="user-chip" type="button" aria-label="Abrir meu perfil"><span id="user-initial">P</span><span class="user-chip-details"><strong id="user-name">Produtor</strong><small>Meu perfil</small></span></button>
+          </div>
         </header>
 
         <section id="dashboard-section" class="content-section">
@@ -227,7 +233,7 @@
         </section>
         <section id="alerts-section" class="content-section hidden">
           <div class="section-heading"><div><p class="eyebrow">Acompanhamento financeiro</p><h2>Alertas do sistema</h2><p>Veja avisos gerados pelas análises financeiras da sua produção.</p></div></div>
-          <div class="surface alerts-page"><div id="alerts-list" class="notification-list"><p class="empty-state">Nenhum alerta registrado.</p></div></div>
+          <div class="surface alerts-page"><div id="alerts-list" class="notification-list" aria-live="polite"><p class="empty-state">Nenhum alerta registrado. Gere uma análise para verificar aumentos de despesas ou movimentações fora do padrão.</p></div></div>
         </section>
 
         <section id="insights-section" class="content-section hidden">

@@ -354,3 +354,46 @@ button:focus-visible { outline: 2px solid var(--forest-2); outline-offset: 3px; 
   .category-ai-card .button-row > button,
   .category-ai-card > .primary-button.fit { width: 100%; }
 }
+
+/* Navegação e alertas: mantém as cores e cartões existentes. */
+.brand-logo {
+  display: block;
+  width: 200px;
+  height: 140px;
+  border-radius: 13px;
+  background: white;
+  object-fit: cover;
+  object-position: center 50%;
+}
+.sidebar-brand { margin-bottom: 20px; }
+.sidebar nav { overflow-y: auto; padding-bottom: 16px; }
+.nav-heading {
+  margin: 15px 14px 3px;
+  color: #afc9bb;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.nav-heading:first-child { margin-top: 0; }
+.nav-item { min-height: 48px; }
+.notification-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 700; }
+.notification-button svg { width: 20px; height: 20px; flex: none; }
+.user-chip { border: 1px solid transparent; border-radius: 12px; padding: 3px 6px; color: var(--ink); background: transparent; text-align: left; }
+.user-chip > .user-chip-details { display: grid; width: auto; height: auto; border-radius: 0; color: inherit; background: transparent; font-weight: normal; }
+.user-chip:hover, .notification-button:hover { border-color: var(--forest-2); background: #f1f6ee; }
+.user-chip-details { display: grid; gap: 2px; }
+.notification-item { display: grid; gap: 9px; }
+.notification-item h3 { margin: 0; font-size: 17px; }
+.notification-item p { margin: 0; color: #405148; line-height: 1.5; }
+.notification-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.notification-kind { border-radius: 999px; padding: 4px 8px; color: #81482c; background: #fff0dd; font-weight: 800; }
+.notification-item[data-kind="ATIPICA"] .notification-kind { color: #295d70; background: #e5f3f6; }
+.notification-item button { justify-self: start; border: 0; padding: 6px 0; color: var(--forest-2); background: none; font-weight: 800; }
+.notification-item button:hover { text-decoration: underline; }
+@media (max-width: 620px) {
+  .sidebar .brand-logo { width: 180px; height: 126px; }
+  .topbar-actions { gap: 6px; }
+  .notification-label, .user-chip-details { display: none; }
+  .notification-button { padding: 10px; }
+}

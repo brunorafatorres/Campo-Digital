@@ -196,6 +196,16 @@ export function createInsights({ api, toast, onUnauthorized }) {
   });
 
   return {
+    async open(id) {
+      let item = history.find((entry) => String(entry.id) === String(id));
+      if (!item) {
+        await loadHistory();
+        item = history.find((entry) => String(entry.id) === String(id));
+      }
+      if (!item) throw new Error('Esta análise não está mais no histórico recente.');
+      render(item);
+      $('#insight-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
     async start() {
       epoch++;
       const now = new Date();

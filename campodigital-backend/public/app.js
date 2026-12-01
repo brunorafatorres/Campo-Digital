@@ -166,8 +166,16 @@ function logout() {
 function showSection(name) {
   $$('.content-section').forEach((section) => section.classList.add('hidden'));
   $(`#${name}-section`).classList.remove('hidden');
-  $$('.nav-item[data-section]').forEach((item) => item.classList.toggle('active', item.dataset.section === name));
+  $$('.nav-item[data-section]').forEach((item) => {
+    const active = item.dataset.section === name;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  if (name === 'profile') $('#profile-button').setAttribute('aria-current', 'page');
+  else $('#profile-button').removeAttribute('aria-current');
   $('.sidebar').classList.remove('open');
+  if (name === 'alerts' && state.token) loadNotifications().catch((error) => toast(error.message));
 }
 
 async function loadActivities() {
@@ -251,10 +259,20 @@ function renderNotifications() {
   if (!count || !list || !card) return;
   count.textContent = String(state.notifications.length);
   count.classList.toggle('hidden', state.notifications.length === 0);
+  $('#notifications-button').setAttribute('aria-label', `Abrir alertas: ${state.notifications.length} disponíveis`);
   card.classList.toggle('hidden', state.notifications.length === 0);
-  const html = state.notifications.map((item) => `<article class=\"notification-item\"><strong>${escapeHtml(item.titulo)}</strong><small>${escapeHtml(item.quantidade + ' alerta(s) encontrado(s)')} · ${escapeHtml(item.criado_em || '')}</small><p>${escapeHtml(item.mensagem || '')}</p></article>`).join('');
-  list.innerHTML = state.notifications.slice(0, 3).map((item) => `<p class=\"notification-item\"><strong>${escapeHtml(item.titulo)}</strong><small>${escapeHtml(item.quantidade + ' alerta(s) encontrado(s)')}</small></p>`).join('');
-  if (alertsList) alertsList.innerHTML = html || '<p class=\"empty-state\">Nenhum alerta registrado.</p>';
+  const cardHtml = (item) => {
+    const day = String(item.criado_em || '').slice(0, 10).split('-').reverse().join('/');
+    const kind = item.tipo === 'ATIPICA' ? 'Movimentação atípica' : 'Aumento de despesa';
+    return `<article class="notification-item" data-kind="${escapeHtml(item.tipo)}">
+      <div class="notification-item-meta"><span class="notification-kind">${kind}</span><small>${escapeHtml(day)}</small></div>
+      <h3>${escapeHtml(item.titulo)}</h3><p>${escapeHtml(item.mensagem)}</p>
+      <button type="button" data-alert-insight="${escapeHtml(item.insight_id)}">Ver análise completa</button>
+    </article>`;
+  };
+  list.innerHTML = state.notifications.slice(0, 3).map(cardHtml).join('');
+  if (alertsList) alertsList.innerHTML = state.notifications.map(cardHtml).join('')
+    || '<p class="empty-state">Nenhum alerta registrado. Gere uma análise para verificar aumentos de despesas ou movimentações fora do padrão.</p>';
 }
 
 async function loadProductionSuggestions(activity) {
@@ -427,7 +445,9 @@ function togglePasswordVisibility() {
 
 const finance = createFinance({ api, toast, onUnauthorized: logout });
 const insights = createInsights({ api, toast, onUnauthorized: logout });
-window.addEventListener('campodigital:notifications-refresh', loadNotifications);
+window.addEventListener('campodigital:notifications-refresh', () => {
+  loadNotifications().catch((error) => toast(error.message));
+});
 
 $('#login-tab').addEventListener('click', () => setMode('login'));
 $('#register-tab').addEventListener('click', () => setMode('register'));
@@ -440,6 +460,18 @@ $('#category-form').addEventListener('submit', saveCategory);
 $('#category-suggest-production').addEventListener('click', suggestCategoriesForProduction);
 $('#category-suggestions-save').addEventListener('click', saveCategorySuggestions);
 $('#notifications-button')?.addEventListener('click', () => showSection('alerts'));
+$('#profile-button')?.addEventListener('click', () => {
+  showSection('profile');
+  $('#profile-name').focus();
+});
+function openAlert(event) {
+  const button = event.target.closest('[data-alert-insight]');
+  if (!button) return;
+  showSection('insights');
+  insights.open(button.dataset.alertInsight).catch((error) => toast(error.message));
+}
+$('#alerts-list').addEventListener('click', openAlert);
+$('#dashboard-notification-list').addEventListener('click', openAlert);
 $('#activity-suggestions-save')?.addEventListener('click', async () => {
   const options = $$('#activity-suggestion-list input:checked');
   for (const option of options) { try { await api('/api/categorias', { method: 'POST', body: JSON.stringify({ nombre: option.value, tipo: option.dataset.suggestionType }) }); } catch (error) { if (error.status !== 409) throw error; } }
